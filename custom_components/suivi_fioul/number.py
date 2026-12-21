@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from . import SuiviFioulManager
+from ... import SuiviFioulManager
 from .const import DEFAULT_FUEL_PRICE, DOMAIN
 
 
