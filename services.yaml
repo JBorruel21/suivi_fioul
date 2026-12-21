@@ -1,0 +1,74 @@
+initialiser_compteurs:
+  name: Initialiser les compteurs
+  description: Définit manuellement les valeurs initiales des compteurs de la cuve à fioul.
+  fields:
+    heures_totales:
+      name: Temps de fonctionnement total
+      description: Durée cumulée du brûleur (en heures décimales, ex. 15.817).
+      selector:
+        number:
+          min: 0
+          max: 100000
+          step: 0.001
+          unit_of_measurement: "h"
+          mode: box
+    heures_quotidiennes:
+      name: Temps de fonctionnement quotidien
+      description: Durée du brûleur aujourd'hui (en heures décimales).
+      selector:
+        number:
+          min: 0
+          max: 24
+          step: 0.001
+          unit_of_measurement: "h"
+          mode: box
+    consommation_totale:
+      name: Consommation totale
+      description: Volume total de fioul consommé (en litres).
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          step: 0.01
+          unit_of_measurement: "L"
+          mode: box
+    consommation_quotidienne:
+      name: Consommation quotidienne
+      description: Volume de fioul consommé aujourd'hui (en litres).
+      selector:
+        number:
+          min: 0
+          max: 10000
+          step: 0.01
+          unit_of_measurement: "L"
+          mode: box
+    cout_total:
+      name: Coût total
+      description: Coût cumulé du fioul (en euros).
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          step: 0.01
+          unit_of_measurement: "EUR"
+          mode: box
+    cout_quotidien:
+      name: Coût quotidien
+      description: Coût du fioul aujourd'hui (en euros).
+      selector:
+        number:
+          min: 0
+          max: 10000
+          step: 0.01
+          unit_of_measurement: "EUR"
+          mode: box
+    niveau_cuve:
+      name: Niveau de la cuve
+      description: Volume actuel restant dans la cuve (en litres).
+      selector:
+        number:
+          min: 0
+          max: 100000
+          step: 0.1
+          unit_of_measurement: "L"
+          mode: box

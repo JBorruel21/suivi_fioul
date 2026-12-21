@@ -1,0 +1,146 @@
+"""Assistant de configuration graphique pour Suivi Fioul."""
+from __future__ import annotations
+
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
+from homeassistant.core import callback
+from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+)
+
+from .const import (
+    CONF_BURNER_ENTITY,
+    CONF_INITIAL_LEVEL,
+    CONF_NOZZLE_FLOW,
+    CONF_TANK_CAPACITY,
+    DEFAULT_INITIAL_LEVEL,
+    DEFAULT_NOZZLE_FLOW,
+    DEFAULT_TANK_CAPACITY,
+    DOMAIN,
+)
+
+
+class SuiviFioulConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Gère la création de l'intégration depuis l'interface."""
+
+    VERSION = 1
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Première étape de configuration."""
+        if user_input is not None:
+            return self.async_create_entry(
+                title="Cuve Fioul",
+                data=user_input,
+            )
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_BURNER_ENTITY): EntitySelector(
+                    EntitySelectorConfig(domain=["binary_sensor", "switch"])
+                ),
+                vol.Required(
+                    CONF_NOZZLE_FLOW, default=DEFAULT_NOZZLE_FLOW
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=0.1,
+                        max=50.0,
+                        step=0.01,
+                        unit_of_measurement="L/h",
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Required(
+                    CONF_TANK_CAPACITY, default=DEFAULT_TANK_CAPACITY
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=50,
+                        max=50000,
+                        step=10,
+                        unit_of_measurement="L",
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Required(
+                    CONF_INITIAL_LEVEL, default=DEFAULT_INITIAL_LEVEL
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=0,
+                        max=50000,
+                        step=1,
+                        unit_of_measurement="L",
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+            }
+        )
+
+        return self.async_show_form(step_id="user", data_schema=schema)
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Retourne le flux de modification des options."""
+        return SuiviFioulOptionsFlow()
+
+
+class SuiviFioulOptionsFlow(OptionsFlow):
+    """Permet de modifier le brûleur, le débit ou la capacité après coup."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Formulaire des options."""
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+
+        current = {**self.config_entry.data, **self.config_entry.options}
+
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_BURNER_ENTITY, default=current.get(CONF_BURNER_ENTITY)
+                ): EntitySelector(
+                    EntitySelectorConfig(domain=["binary_sensor", "switch"])
+                ),
+                vol.Required(
+                    CONF_NOZZLE_FLOW,
+                    default=current.get(CONF_NOZZLE_FLOW, DEFAULT_NOZZLE_FLOW),
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=0.1,
+                        max=50.0,
+                        step=0.01,
+                        unit_of_measurement="L/h",
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Required(
+                    CONF_TANK_CAPACITY,
+                    default=current.get(CONF_TANK_CAPACITY, DEFAULT_TANK_CAPACITY),
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=50,
+                        max=50000,
+                        step=10,
+                        unit_of_measurement="L",
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+            }
+        )
+
+        return self.async_show_form(step_id="init", data_schema=schema)

@@ -1,0 +1,72 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configuration du Suivi Fioul",
+        "description": "Paramétrez votre brûleur et les dimensions de votre cuve.",
+        "data": {
+          "burner_entity": "Entité du brûleur",
+          "nozzle_flow": "Débit du gicleur (L/h)",
+          "tank_capacity": "Capacité maximale de la cuve (L)",
+          "initial_level": "Niveau actuel de la cuve (L)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Modifier les paramètres Suivi Fioul",
+        "data": {
+          "burner_entity": "Entité du brûleur",
+          "nozzle_flow": "Débit du gicleur (L/h)",
+          "tank_capacity": "Capacité maximale de la cuve (L)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "consommation_totale": {
+        "name": "Consommation totale"
+      },
+      "consommation_quotidienne": {
+        "name": "Consommation quotidienne"
+      },
+      "niveau_cuve": {
+        "name": "Niveau de la cuve"
+      },
+      "pourcentage_cuve": {
+        "name": "Remplissage cuve"
+      },
+      "temps_fonctionnement": {
+        "name": "Temps de fonctionnement brûleur"
+      },
+      "temps_fonctionnement_quotidien": {
+        "name": "Temps de fonctionnement quotidien"
+      },
+      "cout_total": {
+        "name": "Coût total"
+      },
+      "cout_quotidien": {
+        "name": "Coût quotidien"
+      }
+    },
+    "number": {
+      "quantite_remplissage": {
+        "name": "Quantité à ajouter"
+      },
+      "prix_litre": {
+        "name": "Prix du litre"
+      }
+    },
+    "button": {
+      "valider_remplissage": {
+        "name": "Valider le remplissage"
+      },
+      "cuve_pleine": {
+        "name": "Déclarer cuve pleine"
+      }
+    }
+  }
+}

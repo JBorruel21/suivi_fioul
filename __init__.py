@@ -1,0 +1,281 @@
+"""Initialisation de l'intégration Suivi Fioul."""
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+import logging
+
+import voluptuous as vol
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_ON
+from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_time_change,
+    async_track_time_interval,
+)
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    CONF_BURNER_ENTITY,
+    CONF_INITIAL_LEVEL,
+    CONF_NOZZLE_FLOW,
+    CONF_TANK_CAPACITY,
+    DEFAULT_FUEL_PRICE,
+    DOMAIN,
+    PLATFORMS,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+SERVICE_INIT_COUNTERS = "initialiser_compteurs"
+
+SERVICE_INIT_SCHEMA = vol.Schema(
+    {
+        vol.Optional("heures_totales"): cv.positive_float,
+        vol.Optional("heures_quotidiennes"): cv.positive_float,
+        vol.Optional("consommation_totale"): cv.positive_float,
+        vol.Optional("consommation_quotidienne"): cv.positive_float,
+        vol.Optional("cout_total"): cv.positive_float,
+        vol.Optional("cout_quotidien"): cv.positive_float,
+        vol.Optional("niveau_cuve"): cv.positive_float,
+    }
+)
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Configure l'intégration depuis une entrée de configuration."""
+    hass.data.setdefault(DOMAIN, {})
+    manager = SuiviFioulManager(hass, entry)
+    hass.data[DOMAIN][entry.entry_id] = manager
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    manager.start_tracking()
+
+    if not hass.services.has_service(DOMAIN, SERVICE_INIT_COUNTERS):
+
+        async def handle_init_counters(call: ServiceCall) -> None:
+            for mgr in hass.data.get(DOMAIN, {}).values():
+                if isinstance(mgr, SuiviFioulManager):
+                    mgr.set_counters(
+                        total_hours=call.data.get("heures_totales"),
+                        daily_hours=call.data.get("heures_quotidiennes"),
+                        total_consumed=call.data.get("consommation_totale"),
+                        daily_consumed=call.data.get("consommation_quotidienne"),
+                        total_cost=call.data.get("cout_total"),
+                        daily_cost=call.data.get("cout_quotidien"),
+                        tank_level=call.data.get("niveau_cuve"),
+                    )
+
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_INIT_COUNTERS,
+            handle_init_counters,
+            schema=SERVICE_INIT_SCHEMA,
+        )
+
+    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
+    return True
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Décharge l'intégration."""
+    manager: SuiviFioulManager = hass.data[DOMAIN][entry.entry_id]
+    manager.stop_tracking()
+
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unload_ok:
+        hass.data[DOMAIN].pop(entry.entry_id)
+        if not hass.data[DOMAIN]:
+            hass.services.async_remove(DOMAIN, SERVICE_INIT_COUNTERS)
+    return unload_ok
+
+async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Recharge l'intégration lorsque les options sont modifiées."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+class SuiviFioulManager:
+    """Gestionnaire central des calculs et états de la cuve à fioul."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.hass = hass
+        self.entry = entry
+
+        data = {**entry.data, **entry.options}
+        self.burner_entity: str = data[CONF_BURNER_ENTITY]
+        self.nozzle_flow: float = float(data[CONF_NOZZLE_FLOW])
+        self.tank_capacity: float = float(data[CONF_TANK_CAPACITY])
+        self.initial_level: float = float(data[CONF_INITIAL_LEVEL])
+
+        self.total_hours: float = 0.0
+        self.total_consumed: float = 0.0
+        self.total_cost: float = 0.0
+
+        self.daily_hours: float = 0.0
+        self.daily_consumed: float = 0.0
+        self.daily_cost: float = 0.0
+
+        self.tank_level: float = self.initial_level
+        self.fuel_price: float = DEFAULT_FUEL_PRICE
+        self.refill_amount: float = 0.0
+
+        self._last_update: datetime | None = None
+        self._listeners: list = []
+        self._unsub_state = None
+        self._unsub_timer = None
+        self._unsub_midnight = None
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return DeviceInfo(
+            identifiers={(DOMAIN, self.entry.entry_id)},
+            name=self.entry.title or "Cuve Fioul",
+            manufacturer="Suivi Fioul",
+            model=f"Cuve {int(self.tank_capacity)} L ({self.nozzle_flow} L/h)",
+        )
+
+    @property
+    def tank_percentage(self) -> float:
+        if self.tank_capacity <= 0:
+            return 0.0
+        pct = (self.tank_level / self.tank_capacity) * 100.0
+        return round(max(0.0, min(100.0, pct)), 1)
+
+    @callback
+    def register_listener(self, listener) -> None:
+        self._listeners.append(listener)
+
+    @callback
+    def unregister_listener(self, listener) -> None:
+        if listener in self._listeners:
+            self._listeners.remove(listener)
+
+    @callback
+    def _notify_listeners(self) -> None:
+        for listener in self._listeners:
+            listener()
+
+    @callback
+    def set_counters(
+        self,
+        total_hours: float | None = None,
+        daily_hours: float | None = None,
+        total_consumed: float | None = None,
+        daily_consumed: float | None = None,
+        total_cost: float | None = None,
+        daily_cost: float | None = None,
+        tank_level: float | None = None,
+    ) -> None:
+        """Initialise manuellement les compteurs et force la sauvegarde."""
+        if total_hours is not None:
+            self.total_hours = float(total_hours)
+        if daily_hours is not None:
+            self.daily_hours = float(daily_hours)
+        if total_consumed is not None:
+            self.total_consumed = float(total_consumed)
+        if daily_consumed is not None:
+            self.daily_consumed = float(daily_consumed)
+        if total_cost is not None:
+            self.total_cost = float(total_cost)
+        if daily_cost is not None:
+            self.daily_cost = float(daily_cost)
+        if tank_level is not None:
+            self.tank_level = min(self.tank_capacity, max(0.0, float(tank_level)))
+        self._notify_listeners()
+
+    def start_tracking(self) -> None:
+        state = self.hass.states.get(self.burner_entity)
+        if state and state.state == STATE_ON:
+            self._last_update = dt_util.utcnow()
+
+        self._unsub_state = async_track_state_change_event(
+            self.hass, [self.burner_entity], self._handle_burner_change
+        )
+        self._unsub_timer = async_track_time_interval(
+            self.hass, self._handle_timer, timedelta(seconds=10)
+        )
+        self._unsub_midnight = async_track_time_change(
+            self.hass, self._handle_midnight_reset, hour=0, minute=0, second=0
+        )
+
+    def stop_tracking(self) -> None:
+        self._accumulate_runtime(dt_util.utcnow())
+        if self._unsub_state:
+            self._unsub_state()
+        if self._unsub_timer:
+            self._unsub_timer()
+        if self._unsub_midnight:
+            self._unsub_midnight()
+
+    @callback
+    def _handle_midnight_reset(self, now: datetime) -> None:
+        if self._last_update is not None:
+            self._accumulate_runtime(now)
+            self._last_update = now
+
+        self.daily_hours = 0.0
+        self.daily_consumed = 0.0
+        self.daily_cost = 0.0
+        self._notify_listeners()
+
+    @callback
+    def _handle_burner_change(self, event: Event) -> None:
+        now = dt_util.utcnow()
+        old_state = event.data.get("old_state")
+        new_state = event.data.get("new_state")
+
+        if old_state and old_state.state == STATE_ON:
+            self._accumulate_runtime(now)
+
+        if new_state and new_state.state == STATE_ON:
+            self._last_update = now
+        else:
+            self._last_update = None
+
+        self._notify_listeners()
+
+    @callback
+    def _handle_timer(self, now: datetime) -> None:
+        if self._last_update is not None:
+            state = self.hass.states.get(self.burner_entity)
+            if state and state.state == STATE_ON:
+                self._accumulate_runtime(now)
+                self._last_update = now
+                self._notify_listeners()
+            else:
+                self._last_update = None
+
+    def _accumulate_runtime(self, now: datetime) -> None:
+        if self._last_update is None:
+            return
+        elapsed_seconds = (now - self._last_update).total_seconds()
+        if elapsed_seconds <= 0:
+            return
+
+        hours = elapsed_seconds / 3600.0
+        liters = hours * self.nozzle_flow
+        cost = liters * self.fuel_price
+
+        self.total_hours += hours
+        self.total_consumed += liters
+        self.total_cost += cost
+
+        self.daily_hours += hours
+        self.daily_consumed += liters
+        self.daily_cost += cost
+
+        self.tank_level = max(0.0, self.tank_level - liters)
+
+    @callback
+    def apply_refill(self) -> None:
+        if self.refill_amount <= 0:
+            return
+        self.tank_level = min(self.tank_capacity, self.tank_level + self.refill_amount)
+        self.refill_amount = 0.0
+        self._notify_listeners()
+
+    @callback
+    def set_full_tank(self) -> None:
+        self.tank_level = self.tank_capacity
+        self.refill_amount = 0.0
+        self._notify_listeners()

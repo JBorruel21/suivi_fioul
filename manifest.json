@@ -1,0 +1,11 @@
+{
+  "domain": "suivi_fioul",
+  "name": "Suivi Fioul",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com",
+  "iot_class": "calculated",
+  "requirements": [],
+  "version": "1.0.0"
+}
