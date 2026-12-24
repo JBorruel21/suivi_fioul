@@ -1,0 +1,72 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Heating Oil Monitor Configuration",
+        "description": "Configure your burner and tank dimensions.",
+        "data": {
+          "burner_entity": "Burner entity",
+          "nozzle_flow": "Nozzle flow rate (L/h)",
+          "tank_capacity": "Maximum tank capacity (L)",
+          "initial_level": "Current tank level (L)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Edit Heating Oil Monitor Settings",
+        "data": {
+          "burner_entity": "Burner entity",
+          "nozzle_flow": "Nozzle flow rate (L/h)",
+          "tank_capacity": "Maximum tank capacity (L)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "consommation_totale": {
+        "name": "Total consumption"
+      },
+      "consommation_quotidienne": {
+        "name": "Daily consumption"
+      },
+      "niveau_cuve": {
+        "name": "Tank level"
+      },
+      "pourcentage_cuve": {
+        "name": "Tank fill percentage"
+      },
+      "temps_fonctionnement": {
+        "name": "Burner runtime"
+      },
+      "temps_fonctionnement_quotidien": {
+        "name": "Daily runtime"
+      },
+      "cout_total": {
+        "name": "Total cost"
+      },
+      "cout_quotidien": {
+        "name": "Daily cost"
+      }
+    },
+    "number": {
+      "quantite_remplissage": {
+        "name": "Refill quantity"
+      },
+      "prix_litre": {
+        "name": "Price per liter"
+      }
+    },
+    "button": {
+      "valider_remplissage": {
+        "name": "Confirm refill"
+      },
+      "cuve_pleine": {
+        "name": "Mark tank as full"
+      }
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configuración de Seguimiento de Gasóleo",
+        "description": "Configure su quemador y las dimensiones de su depósito.",
+        "data": {
+          "burner_entity": "Entidad del quemador",
+          "nozzle_flow": "Caudal de la boquilla (L/h)",
+          "tank_capacity": "Capacidad máxima del depósito (L)",
+          "initial_level": "Nivel actual del depósito (L)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Modificar los parámetros de Seguimiento de Gasóleo",
+        "data": {
+          "burner_entity": "Entidad del quemador",
+          "nozzle_flow": "Caudal de la boquilla (L/h)",
+          "tank_capacity": "Capacidad máxima del depósito (L)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "consommation_totale": {
+        "name": "Consumo total"
+      },
+      "consommation_quotidienne": {
+        "name": "Consumo diario"
+      },
+      "niveau_cuve": {
+        "name": "Nivel del depósito"
+      },
+      "pourcentage_cuve": {
+        "name": "Llenado del depósito"
+      },
+      "temps_fonctionnement": {
+        "name": "Tiempo de funcionamiento del quemador"
+      },
+      "temps_fonctionnement_quotidien": {
+        "name": "Tiempo de funcionamiento diario"
+      },
+      "cout_total": {
+        "name": "Coste total"
+      },
+      "cout_quotidien": {
+        "name": "Coste diario"
+      }
+    },
+    "number": {
+      "quantite_remplissage": {
+        "name": "Cantidad a añadir"
+      },
+      "prix_litre": {
+        "name": "Precio por litro"
+      }
+    },
+    "button": {
+      "valider_remplissage": {
+        "name": "Confirmar repostaje"
+      },
+      "cuve_pleine": {
+        "name": "Declarar depósito lleno"
+      }
+    }
+  }
+}
