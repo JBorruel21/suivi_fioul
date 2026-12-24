@@ -12,6 +12,10 @@ Intégration personnalisée pour **Home Assistant** permettant de suivre précis
 * **Suivi financier** : calcul du coût journalier et cumulé selon le prix du litre renseigné.
 * **Estimation d'autonomie** : calcul dynamique du nombre de jours restants et de la date conseillée pour recommander avant d'atteindre la réserve de sécurité (25 %).
 
+## Exemple de suivi
+
+![alt text](exemple.png)
+
 ## Installation
 
 1. Copiez le dossier `suivi_fioul` dans le répertoire `/config/custom_components/` de votre installation Home Assistant.
