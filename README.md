@@ -1,4 +1,6 @@
 # Suivi Fioul pour Home Assistant
+[![version](https://img.shields.io/github/v/release/JBorruel21/suivi_fioul?label=version)](https://github.com/JBorruel21/suivi_fioul/releases)
+[![Marketplace](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=JBorruel21&repository=suivi_fioul&category=plugin)
 
 Intégration personnalisée pour **Home Assistant** permettant de suivre précisément la consommation de fioul d'une chaudière, le niveau restant dans la cuve, le coût associé et l'autonomie estimée avant la prochaine commande.
 
@@ -16,7 +18,24 @@ Intégration personnalisée pour **Home Assistant** permettant de suivre précis
 
 ![alt text](exemple.png)
 
+
 ## Installation
+
+### Via Home Assistant Marketplace (Recommandé)
+
+Nous recommandons d'installer MeteoalarmCard via le [Home Assistant Marketplace](https://www.home-assistant.io/integrations/marketplace/), disponible dans Home Assistant 2026.11 et versions ultérieures.
+
+Allez dans **Paramètres** → **Marketplace**, cliquez sur **Ajouter grâce à un lien** et ajoutez l'URL `https://github.com/JBorruel21/suivi_fioul`. Recherchez `suivi fioul` et cliquez sur **Installer**. Ensuite, rechargez le navigateur. Vous pouvez utiliser le bouton ci-dessous pour l'ouvrir directement dans votre instance.
+
+[![Ouvrir dans Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=JBorruel21&repository=suivi_fioul&category=plugin)
+
+1. Ouvrez **HACS** dans votre interface Home Assistant.
+2. Cliquez sur les trois points en haut à droite et sélectionnez **Dépôts personnalisés** (*Custom repositories*).
+3. Ajoutez l'URL `https://github.com/JBorruel21/suivi_fioul` et choisissez la catégorie **Intégration** (*Integration*) [0.1.1].
+4. Recherchez **Suivi Fioul** dans HACS et cliquez sur **Télécharger** [0.1.1].
+5. Redémarrez Home Assistant [0.1.1].
+
+### Installation manuelle
 
 1. Copiez le dossier `suivi_fioul` dans le répertoire `/config/custom_components/` de votre installation Home Assistant.
 2. Redémarrez Home Assistant.
