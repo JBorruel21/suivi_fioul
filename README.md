@@ -82,8 +82,7 @@ Une fois configuré, le composant met automatiquement à votre disposition les i
 
 ## Exemple de suivi
 
-![alt text](exemple.png)
-
+<p style="text-align: center"><img src="exemple.png" width="50%" height="50%"></p>
 
 ## Installation
 
