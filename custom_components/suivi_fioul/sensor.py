@@ -250,7 +250,7 @@ class FioulCoutTotalSensor(BaseFioulSensor):
 
     _attr_translation_key = "cout_total"
     _attr_device_class = SensorDeviceClass.MONETARY
-    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_state_class = SensorStateClass.TOTAL
     _attr_native_unit_of_measurement = "EUR"
     _attr_suggested_display_precision = 2
     _attr_icon = "mdi:currency-eur"
@@ -278,7 +278,7 @@ class FioulCoutQuotidienSensor(BaseFioulSensor):
 
     _attr_translation_key = "cout_quotidien"
     _attr_device_class = SensorDeviceClass.MONETARY
-    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_state_class = SensorStateClass.TOTAL
     _attr_native_unit_of_measurement = "EUR"
     _attr_suggested_display_precision = 2
     _attr_icon = "mdi:cash-clock"
