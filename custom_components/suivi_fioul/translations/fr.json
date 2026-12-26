@@ -3,9 +3,10 @@
     "step": {
       "user": {
         "title": "Configuration du Suivi Fioul",
-        "description": "Paramétrez votre brûleur et les dimensions de votre cuve.",
+        "description": "Paramétrez la pince ampéremétrique du brûleur et les dimensions de votre cuve.",
         "data": {
-          "burner_entity": "Entité du brûleur",
+          "power_entity": "Capteur de puissance du brûleur (W)",
+          "power_threshold": "Seuil de détection marche brûleur (W)",
           "nozzle_flow": "Débit du gicleur (L/h)",
           "tank_capacity": "Capacité maximale de la cuve (L)",
           "initial_level": "Niveau actuel de la cuve (L)"
@@ -18,7 +19,8 @@
       "init": {
         "title": "Modifier les paramètres Suivi Fioul",
         "data": {
-          "burner_entity": "Entité du brûleur",
+          "power_entity": "Capteur de puissance du brûleur (W)",
+          "power_threshold": "Seuil de détection marche brûleur (W)",
           "nozzle_flow": "Débit du gicleur (L/h)",
           "tank_capacity": "Capacité maximale de la cuve (L)"
         }
@@ -26,6 +28,11 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "bruleur_en_marche": {
+        "name": "Brûleur en marche"
+      }
+    },
     "sensor": {
       "consommation_totale": {
         "name": "Consommation totale"

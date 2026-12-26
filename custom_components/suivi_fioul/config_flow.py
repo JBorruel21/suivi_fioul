@@ -11,6 +11,7 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlow,
 )
+from homeassistant.const import UnitOfPower
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
     EntitySelector,
@@ -21,12 +22,14 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
-    CONF_BURNER_ENTITY,
     CONF_INITIAL_LEVEL,
     CONF_NOZZLE_FLOW,
+    CONF_POWER_ENTITY,
+    CONF_POWER_THRESHOLD,
     CONF_TANK_CAPACITY,
     DEFAULT_INITIAL_LEVEL,
     DEFAULT_NOZZLE_FLOW,
+    DEFAULT_POWER_THRESHOLD,
     DEFAULT_TANK_CAPACITY,
     DOMAIN,
 )
@@ -49,8 +52,19 @@ class SuiviFioulConfigFlow(ConfigFlow, domain=DOMAIN):
 
         schema = vol.Schema(
             {
-                vol.Required(CONF_BURNER_ENTITY): EntitySelector(
-                    EntitySelectorConfig(domain=["binary_sensor", "switch"])
+                vol.Required(CONF_POWER_ENTITY): EntitySelector(
+                    EntitySelectorConfig(domain="sensor", device_class="power")
+                ),
+                vol.Required(
+                    CONF_POWER_THRESHOLD, default=DEFAULT_POWER_THRESHOLD
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=0.0,
+                        max=10000.0,
+                        step=1.0,
+                        unit_of_measurement=UnitOfPower.WATT,
+                        mode=NumberSelectorMode.BOX,
+                    )
                 ),
                 vol.Required(
                     CONF_NOZZLE_FLOW, default=DEFAULT_NOZZLE_FLOW
@@ -98,7 +112,7 @@ class SuiviFioulConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class SuiviFioulOptionsFlow(OptionsFlow):
-    """Permet de modifier le brûleur, le débit ou la capacité après coup."""
+    """Permet de modifier la pince, le seuil, le débit ou la capacité après coup."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -109,12 +123,30 @@ class SuiviFioulOptionsFlow(OptionsFlow):
 
         current = {**self.config_entry.data, **self.config_entry.options}
 
+        # Pré-remplissage sécurisé (gère le cas où l'ancienne clé burner_entity existait)
+        power_default = current.get(CONF_POWER_ENTITY)
+        power_selector_key = (
+            vol.Required(CONF_POWER_ENTITY, default=power_default)
+            if power_default
+            else vol.Required(CONF_POWER_ENTITY)
+        )
+
         schema = vol.Schema(
             {
+                power_selector_key: EntitySelector(
+                    EntitySelectorConfig(domain="sensor", device_class="power")
+                ),
                 vol.Required(
-                    CONF_BURNER_ENTITY, default=current.get(CONF_BURNER_ENTITY)
-                ): EntitySelector(
-                    EntitySelectorConfig(domain=["binary_sensor", "switch"])
+                    CONF_POWER_THRESHOLD,
+                    default=current.get(CONF_POWER_THRESHOLD, DEFAULT_POWER_THRESHOLD),
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=0.0,
+                        max=10000.0,
+                        step=1.0,
+                        unit_of_measurement=UnitOfPower.WATT,
+                        mode=NumberSelectorMode.BOX,
+                    )
                 ),
                 vol.Required(
                     CONF_NOZZLE_FLOW,

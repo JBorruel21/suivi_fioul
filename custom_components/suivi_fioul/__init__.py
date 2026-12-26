@@ -7,7 +7,7 @@ import logging
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_ON
+from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -22,8 +22,11 @@ from .const import (
     CONF_BURNER_ENTITY,
     CONF_INITIAL_LEVEL,
     CONF_NOZZLE_FLOW,
+    CONF_POWER_ENTITY,
+    CONF_POWER_THRESHOLD,
     CONF_TANK_CAPACITY,
     DEFAULT_FUEL_PRICE,
+    DEFAULT_POWER_THRESHOLD,
     DOMAIN,
     PLATFORMS,
 )
@@ -43,6 +46,7 @@ SERVICE_INIT_SCHEMA = vol.Schema(
         vol.Optional("niveau_cuve"): cv.positive_float,
     }
 )
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Configure l'intégration depuis une entrée de configuration."""
@@ -78,6 +82,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
 
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Décharge l'intégration."""
     manager: SuiviFioulManager = hass.data[DOMAIN][entry.entry_id]
@@ -90,9 +95,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             hass.services.async_remove(DOMAIN, SERVICE_INIT_COUNTERS)
     return unload_ok
 
+
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Recharge l'intégration lorsque les options sont modifiées."""
     await hass.config_entries.async_reload(entry.entry_id)
+
 
 class SuiviFioulManager:
     """Gestionnaire central des calculs et états de la cuve à fioul."""
@@ -102,10 +109,17 @@ class SuiviFioulManager:
         self.entry = entry
 
         data = {**entry.data, **entry.options}
-        self.burner_entity: str = data[CONF_BURNER_ENTITY]
+        # Utilise la pince en priorité, ou l'ancien capteur binaire en repli avant reconfiguration
+        self.source_entity: str = data.get(CONF_POWER_ENTITY) or data[CONF_BURNER_ENTITY]
+        self._is_legacy_binary: bool = CONF_POWER_ENTITY not in data
+        self.power_threshold: float = float(
+            data.get(CONF_POWER_THRESHOLD, DEFAULT_POWER_THRESHOLD)
+        )
         self.nozzle_flow: float = float(data[CONF_NOZZLE_FLOW])
         self.tank_capacity: float = float(data[CONF_TANK_CAPACITY])
         self.initial_level: float = float(data[CONF_INITIAL_LEVEL])
+
+        self.is_burner_on: bool = False
 
         self.total_hours: float = 0.0
         self.total_consumed: float = 0.0
@@ -140,6 +154,17 @@ class SuiviFioulManager:
             return 0.0
         pct = (self.tank_level / self.tank_capacity) * 100.0
         return round(max(0.0, min(100.0, pct)), 1)
+
+    def _evaluate_burner_state(self, state_value: str | None) -> bool:
+        """Évalue si le brûleur est en marche selon la puissance (W) ou l'état."""
+        if state_value in (None, STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return False
+        if self._is_legacy_binary:
+            return state_value == STATE_ON
+        try:
+            return float(state_value) >= self.power_threshold
+        except ValueError:
+            return False
 
     @callback
     def register_listener(self, listener) -> None:
@@ -184,12 +209,13 @@ class SuiviFioulManager:
         self._notify_listeners()
 
     def start_tracking(self) -> None:
-        state = self.hass.states.get(self.burner_entity)
-        if state and state.state == STATE_ON:
+        state = self.hass.states.get(self.source_entity)
+        self.is_burner_on = self._evaluate_burner_state(state.state if state else None)
+        if self.is_burner_on:
             self._last_update = dt_util.utcnow()
 
         self._unsub_state = async_track_state_change_event(
-            self.hass, [self.burner_entity], self._handle_burner_change
+            self.hass, [self.source_entity], self._handle_source_change
         )
         self._unsub_timer = async_track_time_interval(
             self.hass, self._handle_timer, timedelta(seconds=10)
@@ -197,6 +223,7 @@ class SuiviFioulManager:
         self._unsub_midnight = async_track_time_change(
             self.hass, self._handle_midnight_reset, hour=0, minute=0, second=0
         )
+        self._notify_listeners()
 
     def stop_tracking(self) -> None:
         self._accumulate_runtime(dt_util.utcnow())
@@ -219,31 +246,31 @@ class SuiviFioulManager:
         self._notify_listeners()
 
     @callback
-    def _handle_burner_change(self, event: Event) -> None:
+    def _handle_source_change(self, event: Event) -> None:
         now = dt_util.utcnow()
-        old_state = event.data.get("old_state")
         new_state = event.data.get("new_state")
+        new_is_on = self._evaluate_burner_state(new_state.state if new_state else None)
 
-        if old_state and old_state.state == STATE_ON:
+        if self.is_burner_on:
             self._accumulate_runtime(now)
 
-        if new_state and new_state.state == STATE_ON:
-            self._last_update = now
-        else:
-            self._last_update = None
+        self.is_burner_on = new_is_on
+        self._last_update = now if new_is_on else None
 
         self._notify_listeners()
 
     @callback
     def _handle_timer(self, now: datetime) -> None:
         if self._last_update is not None:
-            state = self.hass.states.get(self.burner_entity)
-            if state and state.state == STATE_ON:
+            state = self.hass.states.get(self.source_entity)
+            if self._evaluate_burner_state(state.state if state else None):
                 self._accumulate_runtime(now)
                 self._last_update = now
                 self._notify_listeners()
             else:
+                self.is_burner_on = False
                 self._last_update = None
+                self._notify_listeners()
 
     def _accumulate_runtime(self, now: datetime) -> None:
         if self._last_update is None:
