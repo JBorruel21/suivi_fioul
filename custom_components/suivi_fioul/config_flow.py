@@ -23,17 +23,24 @@ from homeassistant.helpers.selector import (
 
 from .const import (
     CONF_INITIAL_LEVEL,
+    CONF_MIN_CYCLE_ALARM,
     CONF_NOZZLE_FLOW,
+    CONF_POST_VENTILATION,
     CONF_POWER_ENTITY,
     CONF_POWER_THRESHOLD,
+    CONF_PRE_HEATING,
+    CONF_SCAN_INTERVAL,
     CONF_TANK_CAPACITY,
     DEFAULT_INITIAL_LEVEL,
+    DEFAULT_MIN_CYCLE_ALARM,
     DEFAULT_NOZZLE_FLOW,
+    DEFAULT_POST_VENTILATION,
     DEFAULT_POWER_THRESHOLD,
+    DEFAULT_PRE_HEATING,
+    DEFAULT_SCAN_INTERVAL,
     DEFAULT_TANK_CAPACITY,
     DOMAIN,
 )
-
 
 class SuiviFioulConfigFlow(ConfigFlow, domain=DOMAIN):
     """Gère la création de l'intégration depuis l'interface."""
@@ -63,6 +70,50 @@ class SuiviFioulConfigFlow(ConfigFlow, domain=DOMAIN):
                         max=10000.0,
                         step=1.0,
                         unit_of_measurement=UnitOfPower.WATT,
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Required(
+                    CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=1,
+                        max=60,
+                        step=1,
+                        unit_of_measurement="s",
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Required(
+                    CONF_PRE_HEATING, default=DEFAULT_PRE_HEATING
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=0,
+                        max=120,
+                        step=1,
+                        unit_of_measurement="s",
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Required(
+                    CONF_POST_VENTILATION, default=DEFAULT_POST_VENTILATION
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=0,
+                        max=120,
+                        step=1,
+                        unit_of_measurement="s",
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Required(
+                    CONF_MIN_CYCLE_ALARM, default=DEFAULT_MIN_CYCLE_ALARM
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=0,
+                        max=300,
+                        step=1,
+                        unit_of_measurement="s",
                         mode=NumberSelectorMode.BOX,
                     )
                 ),
@@ -110,9 +161,8 @@ class SuiviFioulConfigFlow(ConfigFlow, domain=DOMAIN):
         """Retourne le flux de modification des options."""
         return SuiviFioulOptionsFlow()
 
-
 class SuiviFioulOptionsFlow(OptionsFlow):
-    """Permet de modifier la pince, le seuil, le débit ou la capacité après coup."""
+    """Permet de modifier les paramètres après installation."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -123,7 +173,6 @@ class SuiviFioulOptionsFlow(OptionsFlow):
 
         current = {**self.config_entry.data, **self.config_entry.options}
 
-        # Pré-remplissage sécurisé (gère le cas où l'ancienne clé burner_entity existait)
         power_default = current.get(CONF_POWER_ENTITY)
         power_selector_key = (
             vol.Required(CONF_POWER_ENTITY, default=power_default)
@@ -145,6 +194,54 @@ class SuiviFioulOptionsFlow(OptionsFlow):
                         max=10000.0,
                         step=1.0,
                         unit_of_measurement=UnitOfPower.WATT,
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Required(
+                    CONF_SCAN_INTERVAL,
+                    default=current.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=1,
+                        max=60,
+                        step=1,
+                        unit_of_measurement="s",
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Required(
+                    CONF_PRE_HEATING,
+                    default=current.get(CONF_PRE_HEATING, DEFAULT_PRE_HEATING),
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=0,
+                        max=120,
+                        step=1,
+                        unit_of_measurement="s",
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Required(
+                    CONF_POST_VENTILATION,
+                    default=current.get(CONF_POST_VENTILATION, DEFAULT_POST_VENTILATION),
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=0,
+                        max=120,
+                        step=1,
+                        unit_of_measurement="s",
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Required(
+                    CONF_MIN_CYCLE_ALARM,
+                    default=current.get(CONF_MIN_CYCLE_ALARM, DEFAULT_MIN_CYCLE_ALARM),
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=0,
+                        max=300,
+                        step=1,
+                        unit_of_measurement="s",
                         mode=NumberSelectorMode.BOX,
                     )
                 ),

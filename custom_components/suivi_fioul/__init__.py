@@ -21,12 +21,20 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_BURNER_ENTITY,
     CONF_INITIAL_LEVEL,
+    CONF_MIN_CYCLE_ALARM,
     CONF_NOZZLE_FLOW,
+    CONF_POST_VENTILATION,
     CONF_POWER_ENTITY,
     CONF_POWER_THRESHOLD,
+    CONF_PRE_HEATING,
+    CONF_SCAN_INTERVAL,
     CONF_TANK_CAPACITY,
     DEFAULT_FUEL_PRICE,
+    DEFAULT_MIN_CYCLE_ALARM,
+    DEFAULT_POST_VENTILATION,
     DEFAULT_POWER_THRESHOLD,
+    DEFAULT_PRE_HEATING,
+    DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     PLATFORMS,
 )
@@ -46,7 +54,6 @@ SERVICE_INIT_SCHEMA = vol.Schema(
         vol.Optional("niveau_cuve"): cv.positive_float,
     }
 )
-
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Configure l'intégration depuis une entrée de configuration."""
@@ -82,7 +89,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
 
-
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Décharge l'intégration."""
     manager: SuiviFioulManager = hass.data[DOMAIN][entry.entry_id]
@@ -95,11 +101,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             hass.services.async_remove(DOMAIN, SERVICE_INIT_COUNTERS)
     return unload_ok
 
-
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Recharge l'intégration lorsque les options sont modifiées."""
     await hass.config_entries.async_reload(entry.entry_id)
-
 
 class SuiviFioulManager:
     """Gestionnaire central des calculs et états de la cuve à fioul."""
@@ -109,17 +113,30 @@ class SuiviFioulManager:
         self.entry = entry
 
         data = {**entry.data, **entry.options}
-        # Utilise la pince en priorité, ou l'ancien capteur binaire en repli avant reconfiguration
         self.source_entity: str = data.get(CONF_POWER_ENTITY) or data[CONF_BURNER_ENTITY]
         self._is_legacy_binary: bool = CONF_POWER_ENTITY not in data
         self.power_threshold: float = float(
             data.get(CONF_POWER_THRESHOLD, DEFAULT_POWER_THRESHOLD)
+        )
+        self.scan_interval: float = float(
+            data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+        )
+        self.pre_heating_seconds: float = float(
+            data.get(CONF_PRE_HEATING, DEFAULT_PRE_HEATING)
+        )
+        self.post_ventilation_seconds: float = float(
+            data.get(CONF_POST_VENTILATION, DEFAULT_POST_VENTILATION)
+        )
+        self.min_cycle_seconds: float = float(
+            data.get(CONF_MIN_CYCLE_ALARM, DEFAULT_MIN_CYCLE_ALARM)
         )
         self.nozzle_flow: float = float(data[CONF_NOZZLE_FLOW])
         self.tank_capacity: float = float(data[CONF_TANK_CAPACITY])
         self.initial_level: float = float(data[CONF_INITIAL_LEVEL])
 
         self.is_burner_on: bool = False
+        self.burner_fault: bool = False
+        self.last_cycle_duration: float = 0.0
 
         self.total_hours: float = 0.0
         self.total_consumed: float = 0.0
@@ -133,11 +150,19 @@ class SuiviFioulManager:
         self.fuel_price: float = DEFAULT_FUEL_PRICE
         self.refill_amount: float = 0.0
 
-        self._last_update: datetime | None = None
+        self._cycle_start: datetime | None = None
+        self._cycle_fuel_seconds_accounted: float = 0.0
         self._listeners: list = []
         self._unsub_state = None
         self._unsub_timer = None
         self._unsub_midnight = None
+
+    @property
+    def effective_min_cycle_seconds(self) -> float:
+        """Seuil effectif d'alerte compensant l'intervalle d'échantillonnage de la sonde."""
+        if self.min_cycle_seconds <= 0:
+            return 0.0
+        return self.min_cycle_seconds + self.scan_interval
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -209,16 +234,19 @@ class SuiviFioulManager:
         self._notify_listeners()
 
     def start_tracking(self) -> None:
+        now = dt_util.utcnow()
         state = self.hass.states.get(self.source_entity)
         self.is_burner_on = self._evaluate_burner_state(state.state if state else None)
         if self.is_burner_on:
-            self._last_update = dt_util.utcnow()
+            self._cycle_start = now
+            self._cycle_fuel_seconds_accounted = 0.0
 
         self._unsub_state = async_track_state_change_event(
             self.hass, [self.source_entity], self._handle_source_change
         )
+        timer_step = max(1, int(self.scan_interval))
         self._unsub_timer = async_track_time_interval(
-            self.hass, self._handle_timer, timedelta(seconds=10)
+            self.hass, self._handle_timer, timedelta(seconds=timer_step)
         )
         self._unsub_midnight = async_track_time_change(
             self.hass, self._handle_midnight_reset, hour=0, minute=0, second=0
@@ -226,7 +254,8 @@ class SuiviFioulManager:
         self._notify_listeners()
 
     def stop_tracking(self) -> None:
-        self._accumulate_runtime(dt_util.utcnow())
+        if self.is_burner_on:
+            self._accumulate_runtime(dt_util.utcnow())
         if self._unsub_state:
             self._unsub_state()
         if self._unsub_timer:
@@ -236,9 +265,8 @@ class SuiviFioulManager:
 
     @callback
     def _handle_midnight_reset(self, now: datetime) -> None:
-        if self._last_update is not None:
+        if self.is_burner_on and self._cycle_start is not None:
             self._accumulate_runtime(now)
-            self._last_update = now
 
         self.daily_hours = 0.0
         self.daily_consumed = 0.0
@@ -251,47 +279,82 @@ class SuiviFioulManager:
         new_state = event.data.get("new_state")
         new_is_on = self._evaluate_burner_state(new_state.state if new_state else None)
 
-        if self.is_burner_on:
-            self._accumulate_runtime(now)
-
-        self.is_burner_on = new_is_on
-        self._last_update = now if new_is_on else None
+        if self.is_burner_on and not new_is_on:
+            self._finalize_cycle(now)
+        elif not self.is_burner_on and new_is_on:
+            self.is_burner_on = True
+            self._cycle_start = now
+            self._cycle_fuel_seconds_accounted = 0.0
 
         self._notify_listeners()
 
     @callback
     def _handle_timer(self, now: datetime) -> None:
-        if self._last_update is not None:
+        if self.is_burner_on and self._cycle_start is not None:
             state = self.hass.states.get(self.source_entity)
             if self._evaluate_burner_state(state.state if state else None):
                 self._accumulate_runtime(now)
-                self._last_update = now
-                self._notify_listeners()
             else:
-                self.is_burner_on = False
-                self._last_update = None
-                self._notify_listeners()
+                self._finalize_cycle(now)
+            self._notify_listeners()
 
     def _accumulate_runtime(self, now: datetime) -> None:
-        if self._last_update is None:
-            return
-        elapsed_seconds = (now - self._last_update).total_seconds()
-        if elapsed_seconds <= 0:
+        """Comptabilise le fioul uniquement après la phase de pré-ventilation."""
+        if self._cycle_start is None:
             return
 
-        hours = elapsed_seconds / 3600.0
+        total_cycle_elapsed = (now - self._cycle_start).total_seconds()
+        effective_fuel_seconds = max(0.0, total_cycle_elapsed - self.pre_heating_seconds)
+        delta_fuel_seconds = effective_fuel_seconds - self._cycle_fuel_seconds_accounted
+
+        if delta_fuel_seconds <= 0:
+            return
+
+        self._cycle_fuel_seconds_accounted = effective_fuel_seconds
+        self._add_fuel_consumption(delta_fuel_seconds)
+
+    def _finalize_cycle(self, now: datetime) -> None:
+        """Clôture le cycle, retire la post-ventilation et vérifie la mise en sécurité."""
+        if self._cycle_start is not None:
+            total_cycle_duration = (now - self._cycle_start).total_seconds()
+            self.last_cycle_duration = round(total_cycle_duration, 1)
+
+            final_fuel_seconds = max(
+                0.0,
+                total_cycle_duration
+                - self.pre_heating_seconds
+                - self.post_ventilation_seconds,
+            )
+            delta_fuel_seconds = final_fuel_seconds - self._cycle_fuel_seconds_accounted
+
+            if delta_fuel_seconds != 0:
+                self._add_fuel_consumption(delta_fuel_seconds)
+
+            threshold_alarm = self.effective_min_cycle_seconds
+            if threshold_alarm > 0 and total_cycle_duration < threshold_alarm:
+                self.burner_fault = True
+            else:
+                self.burner_fault = False
+
+        self.is_burner_on = False
+        self._cycle_start = None
+        self._cycle_fuel_seconds_accounted = 0.0
+
+    def _add_fuel_consumption(self, seconds: float) -> None:
+        """Ajoute ou corrige les heures de flamme, litres et coûts."""
+        hours = seconds / 3600.0
         liters = hours * self.nozzle_flow
         cost = liters * self.fuel_price
 
-        self.total_hours += hours
-        self.total_consumed += liters
-        self.total_cost += cost
+        self.total_hours = max(0.0, self.total_hours + hours)
+        self.total_consumed = max(0.0, self.total_consumed + liters)
+        self.total_cost = max(0.0, self.total_cost + cost)
 
-        self.daily_hours += hours
-        self.daily_consumed += liters
-        self.daily_cost += cost
+        self.daily_hours = max(0.0, self.daily_hours + hours)
+        self.daily_consumed = max(0.0, self.daily_consumed + liters)
+        self.daily_cost = max(0.0, self.daily_cost + cost)
 
-        self.tank_level = max(0.0, self.tank_level - liters)
+        self.tank_level = min(self.tank_capacity, max(0.0, self.tank_level - liters))
 
     @callback
     def apply_refill(self) -> None:

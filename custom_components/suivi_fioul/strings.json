@@ -3,10 +3,14 @@
     "step": {
       "user": {
         "title": "Configuration du Suivi Fioul",
-        "description": "Paramétrez la pince ampéremétrique du brûleur et les dimensions de votre cuve.",
+        "description": "Paramétrez la pince ampéremétrique, les durées du cycle brûleur et les dimensions de votre cuve.",
         "data": {
           "power_entity": "Capteur de puissance du brûleur (W)",
           "power_threshold": "Seuil de détection marche brûleur (W)",
+          "scan_interval": "Intervalle d'actualisation de la sonde (s)",
+          "pre_heating_seconds": "Durée pré-ventilation / pré-chauffage (s)",
+          "post_ventilation_seconds": "Durée post-ventilation fin de cycle (s)",
+          "min_cycle_seconds": "Durée minimale avant alerte mise en sécurité (s)",
           "nozzle_flow": "Débit du gicleur (L/h)",
           "tank_capacity": "Capacité maximale de la cuve (L)",
           "initial_level": "Niveau actuel de la cuve (L)"
@@ -21,6 +25,10 @@
         "data": {
           "power_entity": "Capteur de puissance du brûleur (W)",
           "power_threshold": "Seuil de détection marche brûleur (W)",
+          "scan_interval": "Intervalle d'actualisation de la sonde (s)",
+          "pre_heating_seconds": "Durée pré-ventilation / pré-chauffage (s)",
+          "post_ventilation_seconds": "Durée post-ventilation fin de cycle (s)",
+          "min_cycle_seconds": "Durée minimale avant alerte mise en sécurité (s)",
           "nozzle_flow": "Débit du gicleur (L/h)",
           "tank_capacity": "Capacité maximale de la cuve (L)"
         }
@@ -31,6 +39,9 @@
     "binary_sensor": {
       "bruleur_en_marche": {
         "name": "Brûleur en marche"
+      },
+      "anomalie_bruleur": {
+        "name": "Anomalie brûleur"
       }
     },
     "sensor": {
