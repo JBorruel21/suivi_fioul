@@ -30,7 +30,8 @@
           "post_ventilation_seconds": "Durée post-ventilation fin de cycle (s)",
           "min_cycle_seconds": "Durée minimale avant alerte mise en sécurité (s)",
           "nozzle_flow": "Débit du gicleur (L/h)",
-          "tank_capacity": "Capacité maximale de la cuve (L)"
+          "tank_capacity": "Capacité maximale de la cuve (L)",
+          "initial_level": "Niveau actuel de la cuve (L)"
         }
       }
     }

@@ -42,6 +42,7 @@ from .const import (
     DOMAIN,
 )
 
+
 class SuiviFioulConfigFlow(ConfigFlow, domain=DOMAIN):
     """Gère la création de l'intégration depuis l'interface."""
 
@@ -161,17 +162,32 @@ class SuiviFioulConfigFlow(ConfigFlow, domain=DOMAIN):
         """Retourne le flux de modification des options."""
         return SuiviFioulOptionsFlow()
 
+
 class SuiviFioulOptionsFlow(OptionsFlow):
-    """Permet de modifier les paramètres après installation."""
+    """Permet de modifier les paramètres et le niveau actuel après installation."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Formulaire des options."""
+        manager = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
+
         if user_input is not None:
+            # Extrait le niveau saisi pour l'appliquer directement au manager actif
+            # sans perturber la restauration automatique (RestoreEntity) au redémarrage
+            new_level = user_input.pop(CONF_INITIAL_LEVEL, None)
+            if new_level is not None and manager is not None:
+                manager.set_tank_level(float(new_level))
+
             return self.async_create_entry(title="", data=user_input)
 
         current = {**self.config_entry.data, **self.config_entry.options}
+
+        current_tank_level = (
+            round(manager.tank_level, 1)
+            if manager is not None
+            else current.get(CONF_INITIAL_LEVEL, DEFAULT_INITIAL_LEVEL)
+        )
 
         power_default = current.get(CONF_POWER_ENTITY)
         power_selector_key = (
@@ -265,6 +281,18 @@ class SuiviFioulOptionsFlow(OptionsFlow):
                         min=50,
                         max=50000,
                         step=10,
+                        unit_of_measurement="L",
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Required(
+                    CONF_INITIAL_LEVEL,
+                    default=current_tank_level,
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=0,
+                        max=50000,
+                        step=1,
                         unit_of_measurement="L",
                         mode=NumberSelectorMode.BOX,
                     )

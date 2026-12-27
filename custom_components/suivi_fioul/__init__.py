@@ -30,6 +30,7 @@ from .const import (
     CONF_SCAN_INTERVAL,
     CONF_TANK_CAPACITY,
     DEFAULT_FUEL_PRICE,
+    DEFAULT_INITIAL_LEVEL,
     DEFAULT_MIN_CYCLE_ALARM,
     DEFAULT_POST_VENTILATION,
     DEFAULT_POWER_THRESHOLD,
@@ -54,6 +55,7 @@ SERVICE_INIT_SCHEMA = vol.Schema(
         vol.Optional("niveau_cuve"): cv.positive_float,
     }
 )
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Configure l'intégration depuis une entrée de configuration."""
@@ -89,6 +91,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
 
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Décharge l'intégration."""
     manager: SuiviFioulManager = hass.data[DOMAIN][entry.entry_id]
@@ -101,9 +104,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             hass.services.async_remove(DOMAIN, SERVICE_INIT_COUNTERS)
     return unload_ok
 
+
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Recharge l'intégration lorsque les options sont modifiées."""
     await hass.config_entries.async_reload(entry.entry_id)
+
 
 class SuiviFioulManager:
     """Gestionnaire central des calculs et états de la cuve à fioul."""
@@ -132,7 +137,9 @@ class SuiviFioulManager:
         )
         self.nozzle_flow: float = float(data[CONF_NOZZLE_FLOW])
         self.tank_capacity: float = float(data[CONF_TANK_CAPACITY])
-        self.initial_level: float = float(data[CONF_INITIAL_LEVEL])
+        self.initial_level: float = float(
+            data.get(CONF_INITIAL_LEVEL, DEFAULT_INITIAL_LEVEL)
+        )
 
         self.is_burner_on: bool = False
         self.burner_fault: bool = False
@@ -146,7 +153,7 @@ class SuiviFioulManager:
         self.daily_consumed: float = 0.0
         self.daily_cost: float = 0.0
 
-        self.tank_level: float = self.initial_level
+        self.tank_level: float = min(self.tank_capacity, max(0.0, self.initial_level))
         self.fuel_price: float = DEFAULT_FUEL_PRICE
         self.refill_amount: float = 0.0
 
@@ -204,6 +211,12 @@ class SuiviFioulManager:
     def _notify_listeners(self) -> None:
         for listener in self._listeners:
             listener()
+
+    @callback
+    def set_tank_level(self, level: float) -> None:
+        """Définit manuellement le volume de fioul contenu dans la cuve."""
+        self.tank_level = min(self.tank_capacity, max(0.0, float(level)))
+        self._notify_listeners()
 
     @callback
     def set_counters(

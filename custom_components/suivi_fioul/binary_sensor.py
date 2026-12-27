@@ -12,6 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import SuiviFioulManager
 from .const import DOMAIN
 
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -25,6 +26,7 @@ async def async_setup_entry(
             FioulBruleurAnomalieBinarySensor(manager, entry),
         ]
     )
+
 
 class FioulBruleurEnMarcheBinarySensor(BinarySensorEntity):
     """Indique si le brûleur est en cours d'exécution."""
@@ -65,6 +67,7 @@ class FioulBruleurEnMarcheBinarySensor(BinarySensorEntity):
             "post_ventilation_s": self.manager.post_ventilation_seconds,
             "intervalle_sonde_s": self.manager.scan_interval,
         }
+
 
 class FioulBruleurAnomalieBinarySensor(BinarySensorEntity):
     """Indique une mise en sécurité potentielle (cycle anormalement court)."""

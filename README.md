@@ -12,8 +12,12 @@ Intégration personnalisée pour **Home Assistant** permettant de suivre précis
 * **Calcul haute précision de la combustion** : soustraction configurable des phases de **pré-ventilation / pré-chauffage** et de **post-ventilation** pour ne comptabiliser que le temps réel d'ouverture de l'électrovanne fioul.
 * **Alerte native de mise en sécurité** : création d'un capteur binaire **Anomalie brûleur** (`problem`) qui déclenche une alerte si un cycle s'interrompt prématurément (échec d'allumage), en tenant compte de l'intervalle d'échantillonnage de la sonde.
 * **Suivi de la consommation** : calcul des litres consommés (cumul total et journalier avec remise à zéro à minuit) à partir du temps effectif de flamme et du débit du gicleur (L/h).
-* **Gestion de la cuve et des livraisons** : suivi du volume restant (L et %), saisie d'un complément partiel ou remise à 100 % (« Déclarer cuve pleine »).
-* **Configuration modifiable à chaud** : tous les paramètres (pince, seuil en Watts, durées de cycle, débit gicleur, capacité) sont modifiables à tout moment via le bouton **Configurer**.
+* **Gestion de la cuve et des livraisons** :
+  * Suivi du volume restant en litres et en pourcentage par rapport à la capacité maximale de la cuve.
+  * Saisie du niveau initial à l'installation et ajustement manuel possible à tout moment depuis les options de l'intégration.
+  * Saisie d'un complément partiel ou remise à 100 % (« Déclarer cuve pleine »).
+* **Configuration modifiable à chaud** : tous les paramètres (pince, seuil en Watts, durées de cycle, débit gicleur, capacité et niveau actuel de la cuve) sont modifiables à tout moment via le bouton **Configurer**.
+
 
 ---
 
@@ -70,8 +74,8 @@ Allez dans **Paramètres** → **Marketplace**, cliquez sur **Ajouter grâce à 
    * **Durée post-ventilation fin de cycle (s)** : durée éventuelle de ventilation après coupure de la flamme (par défaut `0 s`).
    * **Durée minimale avant alerte mise en sécurité (s)** : durée minimale d'un cycle normal ; en dessous de ce seuil (ajusté de l'intervalle sonde), une anomalie est signalée (par défaut `45 s`).
    * **Débit du gicleur (L/h)** : consommation horaire de votre brûleur selon le calibre du gicleur.
-   * **Capacité maximale de la cuve (L)** : contenance totale de votre cuve.
-   * **Niveau actuel de la cuve (L)** : volume estimé présent dans la cuve lors de la mise en service.
+   * **Capacité maximale de la cuve (L)** : contenance totale physique de votre cuve.
+   * **Niveau actuel de la cuve (L)** : volume de fioul présent dans la cuve à l'installation (modifiable ensuite à tout moment via **Configurer** pour recalibrer le capteur `Niveau de la cuve` après un jaugeage manuel).
 
 ---
 
